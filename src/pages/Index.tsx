@@ -1,25 +1,30 @@
 import { useCallback, useEffect, useState } from "react";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import AnswerComposer from "@/components/AnswerComposer";
+import { TodayDiscussion, YesterdayDiscussion } from "@/components/DiscussionTeasers";
 import EmailSubscribe from "@/components/EmailSubscribe";
 import InkPanel, { type SteelmanRequest } from "@/components/InkPanel";
+import PageShell from "@/components/PageShell";
+import PictureHero from "@/components/PictureHero";
 import PostAnswerState from "@/components/PostAnswerState";
-import SiteFooter from "@/components/SiteFooter";
-import SiteHeader from "@/components/SiteHeader";
-import { fetchDailyQuestion, type DailyQuestion } from "@/lib/questions";
+import { fetchDailyQuestion, isFallbackQuestion, type DailyQuestion } from "@/lib/questions";
 import {
   getTodayEntry,
   RESPONSE_HISTORY_EVENT,
   type LocalResponseEntry,
 } from "@/lib/localResponses";
+import { statementNumber } from "@/lib/format";
+import { formatNoteDate, getTodayDateLabel } from "@/lib/time";
+import { questionPicture } from "@/lib/questionPictures";
+import { AFTER_HEADING, PAGE_TOP } from "@/lib/layout";
+import { cn } from "@/lib/utils";
 import { useTodayKey } from "@/hooks/use-today";
 
 const QuestionSkeleton = () => (
-  <div className="space-y-4" aria-hidden>
-    <div className="h-4 w-32 animate-pulse bg-foreground/10" />
-    <div className="h-10 w-full animate-pulse bg-foreground/10" />
-    <div className="h-10 w-4/5 animate-pulse bg-foreground/10" />
-    <div className="h-48 w-full animate-pulse bg-foreground/5" />
+  <div aria-hidden>
+    <div className="h-4 w-48 bg-paper-3" />
+    <div className="mt-12 h-16 w-full bg-paper-2" />
+    <div className="mt-4 h-16 w-3/4 bg-paper-2" />
   </div>
 );
 
@@ -53,79 +58,82 @@ const Index = () => {
 
   const question = data?.question;
   const isDegraded = data?.source === "stale" || data?.source === "fallback";
+  const number = statementNumber(question?.rotation_position);
+  const canDiscuss = question && !isFallbackQuestion(question);
+
+  const picture = questionPicture(question?.rotation_position);
+
+  const statement = question && (
+    <div className="animate-rise">
+      <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+        <p className="section-title text-rubric">
+          {number && <span className="tabular">{number} · </span>}
+          {question.category}
+        </p>
+        <p className="hand" aria-label={getTodayDateLabel()}>
+          {formatNoteDate(today)}
+        </p>
+      </div>
+
+      <h1 className="display mt-4 text-h2 md:text-h1 lg:text-hero">{question.question}</h1>
+
+      {isDegraded && (
+        <div className="mt-10 flex flex-wrap items-center gap-4 border-l-2 border-ink pl-4">
+          <p className="text-ink-2">
+            {data?.source === "stale"
+              ? "Showing the last statement saved on this device. We could not reach ThinkPhil just now."
+              : "We could not reach today's statement, so here is ThinkPhil's standby question."}
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              queryClient.removeQueries({ queryKey: ["daily-question"] });
+              void refetch();
+            }}
+            disabled={isFetching}
+            className="btn btn-secondary btn-sm"
+          >
+            {isFetching ? "Trying…" : "Try again"}
+          </button>
+        </div>
+      )}
+    </div>
+  );
 
   return (
-    <div className="flex min-h-screen flex-col bg-background">
-      <SiteHeader />
+    <PageShell before={picture && statement ? <PictureHero src={picture}>{statement}</PictureHero> : undefined}>
+      {!picture && (
+        <section className={PAGE_TOP}>
+          {isLoading && <QuestionSkeleton />}
+          {statement && <div className="max-w-[900px]">{statement}</div>}
+        </section>
+      )}
 
-      <main className="container mx-auto w-full max-w-6xl flex-1 px-4 py-8 md:py-12">
-        <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_22rem]">
-          <div className="min-w-0 space-y-8">
-            {isLoading && <QuestionSkeleton />}
-
-            {question && (
-              <>
-                <section className="space-y-4">
-                  <div className="flex flex-wrap items-center gap-3">
-                    <div className="h-3 w-3 rotate-45 bg-primary" />
-                    <p className="text-mono text-[11px] uppercase tracking-[0.2em] text-foreground/70">
-                      Today&apos;s question · {question.category}
-                    </p>
-                  </div>
-
-                  <h2 className="text-editorial text-3xl font-bold leading-tight tracking-tight text-foreground md:text-4xl lg:text-5xl">
-                    {question.question}
-                  </h2>
-
-                  {isDegraded && (
-                    <div className="flex flex-wrap items-center gap-3 border border-foreground/20 bg-card/60 px-4 py-3">
-                      <p className="text-[13px] leading-5 text-foreground/70">
-                        {data?.source === "stale"
-                          ? "Showing the last question saved on this device — we could not reach ThinkPhil just now."
-                          : "We could not reach today's question, so here is ThinkPhil's standby one."}
-                      </p>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          queryClient.removeQueries({ queryKey: ["daily-question"] });
-                          void refetch();
-                        }}
-                        disabled={isFetching}
-                        className="border border-foreground/40 bg-card px-3 py-2 text-mono text-[11px] uppercase tracking-[0.12em] text-foreground hover:bg-foreground/5 disabled:opacity-60"
-                      >
-                        {isFetching ? "Trying…" : "Try again"}
-                      </button>
-                    </div>
-                  )}
-                </section>
-
-                {todayEntry ? (
-                  <PostAnswerState
-                    question={question}
-                    entry={todayEntry}
-                    onSteelman={handleSteelman}
-                  />
-                ) : (
-                  <AnswerComposer
-                    question={question}
-                    onSubmitted={() => setTodayEntry(getTodayEntry())}
-                  />
-                )}
-              </>
+      {question && (
+        <section className={cn("layout", picture ? "mt-8 lg:mt-4" : AFTER_HEADING)}>
+          <div className="layout-main">
+            {todayEntry ? (
+              <PostAnswerState question={question} entry={todayEntry} onSteelman={handleSteelman} />
+            ) : (
+              <AnswerComposer question={question} onSubmitted={() => setTodayEntry(getTodayEntry())} />
             )}
-            {import.meta.env.VITE_EMAIL_SUBSCRIPTIONS_ENABLED === "true" && <EmailSubscribe />}
           </div>
 
-          <InkPanel
-            question={question}
-            hasTodayResponse={Boolean(todayEntry)}
-            steelmanRequest={steelmanRequest}
-          />
-        </div>
-      </main>
+          <div className="layout-aside lg:sticky lg:top-24 lg:self-start">
+            {canDiscuss && <TodayDiscussion questionId={question.id} hasAnswered={Boolean(todayEntry)} />}
+            <InkPanel
+              question={question}
+              hasTodayResponse={Boolean(todayEntry)}
+              steelmanRequest={steelmanRequest}
+            />
+          </div>
+        </section>
+      )}
 
-      <SiteFooter />
-    </div>
+      <YesterdayDiscussion today={today} />
+
+      {import.meta.env.VITE_EMAIL_SUBSCRIPTIONS_ENABLED === "true" && <EmailSubscribe />}
+    </PageShell>
   );
 };
 

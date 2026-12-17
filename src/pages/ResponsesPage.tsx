@@ -1,18 +1,19 @@
 import { useEffect, useMemo, useState } from "react";
-import { Copy, Download } from "lucide-react";
-import SiteFooter from "@/components/SiteFooter";
-import SiteHeader from "@/components/SiteHeader";
+import { Link } from "react-router-dom";
+import PageShell, { PageHeading } from "@/components/PageShell";
 import { toast } from "@/components/ui/sonner";
 import {
   exportHistoryAsText,
+  getStreak,
   loadLocalResponseHistory,
   RESPONSE_HISTORY_EVENT,
   type LocalResponseEntry,
 } from "@/lib/localResponses";
 import { STANCE_LABELS, type StanceValue } from "@/lib/stance";
-
-const formatDate = (value: string) =>
-  new Date(value).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" });
+import { plural } from "@/lib/format";
+import { formatLongDate } from "@/lib/time";
+import { AFTER_HEADING } from "@/lib/layout";
+import { cn } from "@/lib/utils";
 
 const ResponsesPage = () => {
   const [entries, setEntries] = useState<LocalResponseEntry[]>([]);
@@ -55,50 +56,42 @@ const ResponsesPage = () => {
   };
 
   return (
-    <div className="flex min-h-screen flex-col bg-background">
-      <SiteHeader action={{ to: "/", label: "Today's question" }} />
-
-      <main className="container mx-auto w-full max-w-3xl flex-1 space-y-6 px-4 py-8">
-        <div>
-          <h1 className="text-editorial text-3xl font-bold tracking-tight text-foreground md:text-4xl">
-            My responses
-          </h1>
-          <p className="mt-2 text-[13px] leading-6 text-foreground/70">
-            Your reflections are kept on this device only — ThinkPhil has no accounts, so clearing
-            your browser data or opening the site on another phone starts an empty list. Keep a copy
-            if they matter to you.
+    <PageShell>
+      <PageHeading
+        title="My reflections"
+        lead="Kept on this device only. ThinkPhil has no accounts, so clearing your browser data or opening the site on another phone starts an empty list. Keep a copy if they matter to you."
+      >
+        {entries.length > 0 && (
+          <p className="tabular mt-5 text-meta text-ink-3">
+            {plural(entries.length, "reflection")} · current streak {plural(getStreak(), "day")}
           </p>
+        )}
+      </PageHeading>
+
+      {entries.length === 0 ? (
+        <div className={cn("border-t border-ink pt-8", AFTER_HEADING)}>
+          <p className="display text-h4">Nothing here yet</p>
+          <Link to="/" className="arrow-link mt-4">
+            Answer today&apos;s statement <span className="arrow">→</span>
+          </Link>
         </div>
+      ) : (
+        <>
+          <div className={cn("flex flex-wrap items-center gap-3 border-b border-ink pb-4", AFTER_HEADING)}>
+            <button type="button" onClick={handleDownload} className="btn btn-secondary btn-sm">
+              Download as text
+            </button>
+            <button type="button" onClick={() => void handleCopy()} className="btn btn-secondary btn-sm">
+              Copy all
+            </button>
 
-        {entries.length === 0 ? (
-          <p className="border border-foreground/20 bg-card p-6 text-[15px] leading-7 text-foreground">
-            Nothing here yet. Answer today&apos;s question and it will appear on this page.
-          </p>
-        ) : (
-          <>
-            <div className="flex flex-wrap items-center gap-3">
-              <button
-                type="button"
-                onClick={handleDownload}
-                className="text-mono inline-flex items-center gap-2 border border-foreground/40 bg-card px-3 py-2 text-[11px] uppercase tracking-[0.12em] text-foreground hover:bg-foreground/5"
-              >
-                <Download className="h-3.5 w-3.5" />
-                Download as text
-              </button>
-              <button
-                type="button"
-                onClick={() => void handleCopy()}
-                className="text-mono inline-flex items-center gap-2 border border-foreground/40 bg-card px-3 py-2 text-[11px] uppercase tracking-[0.12em] text-foreground hover:bg-foreground/5"
-              >
-                <Copy className="h-3.5 w-3.5" />
-                Copy all
-              </button>
-
-              {categories.length > 1 && (
+            {categories.length > 1 && (
+              <label className="ml-auto flex items-center gap-3 text-meta text-ink-3">
+                <span className="sr-only sm:not-sr-only">Category</span>
                 <select
                   value={categoryFilter}
                   onChange={(event) => setCategoryFilter(event.target.value)}
-                  className="ml-auto border border-foreground/40 bg-card px-3 py-2 text-[13px] text-foreground"
+                  className="select"
                 >
                   <option value="">All categories</option>
                   {categories.map((category) => (
@@ -107,36 +100,35 @@ const ResponsesPage = () => {
                     </option>
                   ))}
                 </select>
-              )}
-            </div>
+              </label>
+            )}
+          </div>
 
-            <div className="space-y-6">
-              {visible.map((entry) => (
-                <article key={entry.id} className="border border-foreground/20 bg-card p-5">
-                  <div className="text-mono flex flex-wrap items-center justify-between gap-2 text-[11px] uppercase tracking-[0.12em] text-foreground/70">
-                    <span>{entry.category}</span>
-                    <span>{formatDate(entry.createdAt)}</span>
-                  </div>
-                  <h2 className="text-editorial mt-3 text-xl leading-snug tracking-tight text-foreground">
-                    {entry.question}
-                  </h2>
-                  <p className="mt-3 whitespace-pre-wrap text-[15px] leading-7 text-foreground/90">
-                    {entry.response}
+          <ol>
+            {visible.map((entry) => (
+              <li key={entry.id} className="border-b border-ink/15 py-8 last:border-b-0">
+                <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+                  <p className="hand">{formatLongDate(entry.createdAt)}</p>
+                  <p className="text-meta text-ink-3">
+                    {entry.category}
+                    {entry.stance !== null && entry.stance !== undefined && (
+                      <> · {STANCE_LABELS[entry.stance as StanceValue]}</>
+                    )}
                   </p>
-                  {entry.stance !== null && entry.stance !== undefined && (
-                    <p className="text-mono mt-3 text-[11px] uppercase tracking-[0.12em] text-foreground/70">
-                      Your stance: {STANCE_LABELS[entry.stance as StanceValue]}
-                    </p>
-                  )}
-                </article>
-              ))}
-            </div>
-          </>
-        )}
-      </main>
-
-      <SiteFooter />
-    </div>
+                </div>
+                <h2 className="display mt-3 text-h4">{entry.question}</h2>
+                <p className="lined mt-4 max-w-[760px] whitespace-pre-wrap">{entry.response}</p>
+                {entry.questionId !== "fallback-evergreen" && (
+                  <Link to={`/discuss/${entry.questionId}`} className="arrow-link mt-4 text-ink">
+                    Its discussion <span className="arrow">→</span>
+                  </Link>
+                )}
+              </li>
+            ))}
+          </ol>
+        </>
+      )}
+    </PageShell>
   );
 };
 

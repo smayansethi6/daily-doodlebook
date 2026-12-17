@@ -1,90 +1,113 @@
 import type { Question, StanceCounts } from "@/lib/questions";
-import { STANCE_VALUES, type StanceValue, endLabels, stanceLabel } from "@/lib/stance";
+import { STANCE_VALUES, type StanceValue, stanceLabel } from "@/lib/stance";
+import { plural } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 const MIN_SAMPLE = 20;
-
-// Tints light enough to carry the dark ink percentages at 4.5:1 or better.
-const SEGMENT_COLORS = [
-  "bg-[hsl(var(--rust)/0.55)]",
-  "bg-[hsl(var(--rust)/0.28)]",
-  "bg-[hsl(var(--muted-foreground)/0.28)]",
-  "bg-[hsl(var(--ochre)/0.45)]",
-  "bg-[hsl(var(--sage)/0.5)]",
-];
+const CHART_HEIGHT = 160;
 
 interface StanceDistributionProps {
-  question: Question;
+  question: Pick<Question, "stance_label_low" | "stance_label_high"> | undefined;
   counts: StanceCounts;
   yourStance: StanceValue | null;
+  title?: string;
 }
 
+/**
+ * Five columns, one per stop on the scale. Every column is the same quiet
+ * grey except the visitor's own, which carries the rubric red.
+ */
 export default function StanceDistribution({
   question,
   counts,
   yourStance,
+  title = "Where everyone stands",
 }: StanceDistributionProps) {
-  const ends = endLabels(question);
-  const totalLabel = `${counts.total} ${counts.total === 1 ? "reflection" : "reflections"} today`;
+  const total = plural(counts.total, "reflection");
 
   if (counts.withStance < MIN_SAMPLE) {
     return (
-      <div className="border border-foreground/20 bg-card p-5">
-        <p className="text-mono text-[11px] uppercase tracking-[0.2em] text-foreground/70">
-          Where everyone stands
+      <section>
+        <div className="section-rule">
+          <h2 className="section-title">{title}</h2>
+          <span className="tabular text-meta text-ink-3">{total} today</span>
+        </div>
+        <p className="display mt-6 text-h4">
+          You&apos;re among the first {counts.total.toLocaleString("en-GB")} to answer today.
         </p>
-        <p className="mt-3 text-editorial text-xl leading-snug text-foreground">
-          You&apos;re among the first {counts.total} to answer today.
-        </p>
-        <p className="mt-2 text-[13px] leading-6 text-foreground/70">
-          The stance map appears once {MIN_SAMPLE} people have placed themselves — too few answers
+        <p className="mt-3 max-w-[32rem] text-ink-2">
+          The map appears once {MIN_SAMPLE} people have placed themselves. Fewer answers than that
           make a misleading picture.
         </p>
-      </div>
+      </section>
     );
   }
 
-  const percentages = counts.buckets.map((count) =>
-    Math.round((count / counts.withStance) * 100)
-  );
+  const percentages = counts.buckets.map((count) => (count / counts.withStance) * 100);
+  const tallest = Math.max(...percentages, 1);
+  const q = question as Question | undefined;
 
   return (
-    <div className="border border-foreground/20 bg-card p-5">
-      <p className="text-mono text-[11px] uppercase tracking-[0.2em] text-foreground/70">
-        Where everyone stands
-      </p>
+    <section>
+      <div className="section-rule">
+        <h2 className="section-title">{title}</h2>
+        <span className="tabular text-meta text-ink-3">{total} today</span>
+      </div>
 
-      <div className="mt-4 flex h-10 w-full overflow-hidden border border-foreground/30">
+      <div
+        className="mt-8 grid grid-cols-5 items-end gap-2 sm:gap-4"
+        style={{ height: CHART_HEIGHT + 28 }}
+        role="img"
+        aria-label={STANCE_VALUES.map(
+          (stance, index) => `${stanceLabel(q, stance)} ${Math.round(percentages[index])}%`
+        ).join(", ")}
+      >
         {STANCE_VALUES.map((stance, index) => {
           const percent = percentages[index];
-          if (!percent) return null;
+          const mine = yourStance === stance;
           return (
-            <div
-              key={stance}
-              style={{ width: `${percent}%` }}
-              title={`${stanceLabel(question, stance)}: ${percent}%`}
-              className={cn(
-                "flex items-center justify-center border-r border-foreground/15 text-mono text-[11px] text-foreground last:border-r-0",
-                SEGMENT_COLORS[index]
-              )}
-            >
-              {percent >= 8 ? `${percent}%` : ""}
+            <div key={stance} className="flex h-full flex-col justify-end">
+              <span
+                className={cn(
+                  "tabular mb-2 text-center text-meta",
+                  mine ? "text-rubric" : "text-ink-2"
+                )}
+              >
+                {Math.round(percent)}%
+              </span>
+              <div
+                className={cn("w-full", mine ? "bg-rubric" : "bg-paper-3")}
+                style={{ height: Math.max(2, (percent / tallest) * CHART_HEIGHT) }}
+              />
             </div>
           );
         })}
       </div>
 
-      <div className="mt-2 flex items-center justify-between gap-3 text-mono text-[11px] tracking-[0.12em] text-foreground/70">
-        <span>{ends.low}</span>
-        <span className="hidden sm:inline">Unsure</span>
-        <span className="text-right">{ends.high}</span>
+      <div className="grid grid-cols-5 gap-2 border-t border-ink/20 pt-3 sm:gap-4">
+        {STANCE_VALUES.map((stance) => (
+          <span
+            key={stance}
+            className={cn(
+              "text-center text-meta",
+              yourStance === stance ? "text-ink" : "text-ink-3"
+            )}
+          >
+            {stanceLabel(q, stance)}
+          </span>
+        ))}
       </div>
 
-      <p className="mt-3 text-mono text-[11px] tracking-[0.12em] text-foreground/70">
-        {yourStance === null
-          ? `No stance recorded for you · ${totalLabel}`
-          : `▲ You: ${stanceLabel(question, yourStance)} · ${totalLabel}`}
+      <p className="mt-6 flex items-center gap-2 text-meta text-ink-2">
+        {yourStance === null ? (
+          "You did not place yourself on the scale today."
+        ) : (
+          <>
+            <span aria-hidden className="inline-block h-2 w-2 bg-rubric" />
+            You: {stanceLabel(q, yourStance)}
+          </>
+        )}
       </p>
-    </div>
+    </section>
   );
 }

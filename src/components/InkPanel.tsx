@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Send, Sparkles, X } from "lucide-react";
-import { Input } from "@/components/ui/input";
+import { ArrowUp, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
   InkBusyError,
@@ -16,7 +15,7 @@ const STARTER_PROMPTS = [
   "Help me structure a reply",
 ];
 
-const UNAVAILABLE_MESSAGE = "Ink is not switched on for this site yet.";
+const UNAVAILABLE_MESSAGE = "The guide is not switched on for this site yet.";
 
 export interface SteelmanRequest {
   excerpt: string;
@@ -39,14 +38,18 @@ interface ChatMessage {
 
 function buildWelcome(question?: Question, hasTodayResponse?: boolean) {
   if (!question) {
-    return "I can help you reflect, brainstorm, or shape a response once today's question is loaded.";
+    return "Once today's statement has loaded, I can help you test your reasons or find the other side.";
   }
 
   return hasTodayResponse
-    ? `Your reflection is in for today. If you want, I can help you revisit "${question.question}" from a fresh angle.`
-    : `I can help you think through today's question: "${question.question}" Ask for ideas, structure, or a gentler first sentence.`;
+    ? "Your reflection is in. Want to test it? I can raise the strongest objection, or help you take the idea further."
+    : "Not sure where you stand yet? Ask me to clarify a term, raise an objection, or help you start. I won't write it for you.";
 }
 
+/**
+ * The AI thinking partner beside today's statement. Calls /api/ink, which holds
+ * the Gemini key and the instructions; nothing here names or brands the model.
+ */
 export default function InkPanel({
   question,
   hasTodayResponse,
@@ -113,7 +116,7 @@ export default function InkPanel({
           },
         ]);
       } catch (error) {
-        console.error("Ink chat failed", error);
+        console.error("Guide chat failed", error);
         setMessages((current) => [
           ...current,
           {
@@ -123,8 +126,8 @@ export default function InkPanel({
               error instanceof InkUnavailableError
                 ? UNAVAILABLE_MESSAGE
                 : error instanceof InkBusyError
-                  ? "Lots of people are talking to Ink right now. Try again in a minute."
-                  : "Ink could not reach the model just now. Try again in a moment.",
+                  ? "A lot of people are using the guide right now. Try again in a minute."
+                  : "The guide could not be reached just now. Try again in a moment.",
             local: true,
           },
         ]);
@@ -152,112 +155,114 @@ export default function InkPanel({
       <button
         type="button"
         onClick={() => setIsOpen(true)}
-        className="flex w-full items-center gap-3 border-2 border-foreground bg-card px-4 py-3 text-left shadow-[4px_4px_0_hsl(var(--foreground)/0.12)] hover:bg-primary/10 lg:hidden"
+        className="arrow-link w-full border-y border-ink/15 py-5 text-left lg:hidden"
       >
-        <Sparkles className="h-4 w-4 shrink-0" />
-        <span>
-          <span className="block text-mono text-[11px] uppercase tracking-[0.12em] text-foreground/70">
-            Need a nudge?
+        <span className="flex-1">
+          <span className="section-title block">Think it through</span>
+          <span className="mt-1 block text-meta text-ink-3">
+            An AI guide that tests your reasons
           </span>
-          <span className="block text-[14px] font-semibold text-foreground">Open Ink</span>
+        </span>
+        <span className="arrow text-lead" aria-hidden>
+          →
         </span>
       </button>
 
       <aside
-        aria-label="Ink, a writing companion"
+        aria-label="Think it through, an AI guide"
         className={cn(
-          "flex-col border-2 border-foreground bg-card lg:sticky lg:top-6 lg:flex lg:max-h-[calc(100vh-3rem)]",
-          isOpen ? "fixed inset-0 z-50 flex lg:static lg:z-auto" : "hidden"
+          "flex-col bg-paper lg:flex lg:max-h-[calc(100vh-8rem)] lg:border lg:border-ink/15 lg:bg-sheet lg:p-5",
+          isOpen ? "fixed inset-0 z-50 flex animate-fade lg:static lg:z-auto lg:animate-none" : "hidden"
         )}
       >
-        <div className="flex items-start justify-between gap-3 border-b border-foreground/20 px-4 py-4">
+        <div className="flex items-start justify-between gap-4 border-b border-ink/15 px-6 py-4 lg:px-0 lg:pt-0">
           <div>
-            <p className="text-mono text-[11px] uppercase tracking-[0.2em] text-foreground/70">
-              Reflection chat
-            </p>
-            <h3 className="mt-1 text-editorial text-2xl font-bold text-foreground">Ink</h3>
-            <p className="mt-1 text-[13px] leading-5 text-foreground/70">
-              An AI writing companion for today&apos;s question.
+            <h2 className="section-title">Think it through</h2>
+            <p className="mt-1 text-meta text-ink-3">
+              An AI guide for today&apos;s statement. It tests your reasons and will not write for
+              you.
             </p>
           </div>
           <button
             type="button"
             onClick={() => setIsOpen(false)}
-            aria-label="Close Ink"
-            className="shrink-0 border border-foreground/20 bg-background p-2 lg:hidden"
+            aria-label="Close the guide"
+            className="inline-flex h-8 w-8 shrink-0 items-center justify-center text-ink-2 hover:text-ink lg:hidden"
           >
-            <X className="h-4 w-4" />
+            <X className="h-[18px] w-[18px]" strokeWidth={1.5} />
           </button>
         </div>
 
         <div
           ref={messageListRef}
-          className="flex-1 space-y-3 overflow-y-auto bg-background/60 px-4 py-4 lg:min-h-[18rem]"
+          className="flex flex-1 flex-col gap-4 overflow-y-auto px-6 py-6 lg:min-h-[6rem] lg:px-0"
+          aria-live="polite"
         >
-          {messages.map((message) => (
-            <div
-              key={message.id}
-              className={cn(
-                "max-w-[90%] border px-3 py-2 text-[14px] leading-6",
-                message.role === "assistant"
-                  ? "border-foreground/15 bg-card text-foreground"
-                  : "ml-auto border-foreground/30 bg-primary/15 text-foreground"
-              )}
-            >
-              <p className="mb-1 text-mono text-[11px] uppercase tracking-[0.12em] text-foreground/70">
-                {message.role === "assistant" ? "Ink" : "You"}
+          {messages.map((message) =>
+            message.role === "assistant" ? (
+              <p key={message.id} className="reading whitespace-pre-wrap">
+                {message.content}
               </p>
-              <p className="whitespace-pre-wrap">{message.content}</p>
-            </div>
-          ))}
-
-          {isSending && (
-            <p className="border border-foreground/15 bg-card px-3 py-2 text-[14px] text-foreground/70">
-              Ink is thinking…
-            </p>
+            ) : (
+              <p
+                key={message.id}
+                className="ml-auto max-w-[85%] whitespace-pre-wrap bg-paper-2 px-4 py-3 text-ink"
+              >
+                {message.content}
+              </p>
+            )
           )}
+
+          {isSending && <p className="text-meta text-ink-3">Thinking…</p>}
         </div>
 
-        <div className="border-t border-foreground/20 p-4">
+        <div className="border-t border-ink/15 px-6 py-4 lg:px-0">
           {messages.length === 1 && (
-            <div className="mb-3 flex flex-wrap gap-2">
+            <div className="mb-4 flex flex-col items-start gap-2">
               {STARTER_PROMPTS.map((prompt) => (
                 <button
                   key={prompt}
                   type="button"
                   onClick={() => void send(prompt)}
-                  className="border border-foreground/30 bg-background px-3 py-2 text-[12px] text-foreground hover:bg-foreground/5"
+                  className="arrow-link text-left text-ink-2 hover:text-ink"
                 >
                   {prompt}
+                  <span className="arrow" aria-hidden>
+                    →
+                  </span>
                 </button>
               ))}
             </div>
           )}
 
-          <div className="flex items-end gap-2">
-            <Input
+          <form
+            className="flex items-stretch gap-2"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void send(input);
+            }}
+          >
+            <label htmlFor="guide-input" className="sr-only">
+              Ask the guide
+            </label>
+            <input
+              id="guide-input"
               value={input}
               onChange={(event) => setInput(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === "Enter") {
-                  event.preventDefault();
-                  void send(input);
-                }
-              }}
-              placeholder="Ask for ideas, clarity, or structure…"
-              className="rounded-none border-foreground/25 bg-background"
+              placeholder="Ask a question"
+              className="field h-10 min-w-0 flex-1 px-3"
               disabled={isSending}
+              autoComplete="off"
             />
             <button
-              type="button"
-              onClick={() => void send(input)}
+              type="submit"
               disabled={!input.trim() || isSending}
               aria-label="Send"
-              className="border-2 border-foreground bg-secondary px-3 py-2 text-secondary-foreground hover:bg-primary hover:text-primary-foreground disabled:opacity-50"
+              className="btn btn-primary h-10 w-10 px-0"
             >
-              <Send className="h-4 w-4" />
+              <ArrowUp className="h-4 w-4" strokeWidth={1.5} />
             </button>
-          </div>
+          </form>
         </div>
       </aside>
     </>

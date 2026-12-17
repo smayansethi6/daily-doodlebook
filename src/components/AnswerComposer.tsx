@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import { Send } from "lucide-react";
-import { Textarea } from "@/components/ui/textarea";
+import { useQueryClient } from "@tanstack/react-query";
 import StanceScale from "@/components/StanceScale";
 import {
   isFallbackQuestion,
   submitResponse,
   type Question,
 } from "@/lib/questions";
+import { useQuietIdentity } from "@/lib/identity";
 import { clearDraft, loadDraft, persistLocalResponse, saveDraft } from "@/lib/localResponses";
 import { screenReflection } from "@/lib/moderation";
 import { STANCE_VALUES, stanceEnabled, type StanceValue } from "@/lib/stance";
@@ -31,6 +31,8 @@ export default function AnswerComposer({ question, onSubmitted }: AnswerComposer
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
   const draftTimer = useRef<ReturnType<typeof setTimeout>>();
+  const quietIdentity = useQuietIdentity();
+  const queryClient = useQueryClient();
 
   useEffect(() => {
     clearTimeout(draftTimer.current);
@@ -55,9 +57,14 @@ export default function AnswerComposer({ question, onSubmitted }: AnswerComposer
       if (offline) {
         record = { id: crypto.randomUUID(), created_at: new Date().toISOString() };
       } else {
-        const verdict = shareConsent
-          ? await screenReflection(trimmed)
-          : { status: "pending" as const, reason: undefined };
+        // The name is fetched alongside screening so the day counts towards
+        // this browser's streak; neither step can stop the answer saving.
+        const [verdict] = await Promise.all([
+          shareConsent
+            ? screenReflection(trimmed)
+            : Promise.resolve({ status: "pending" as const, reason: undefined }),
+          quietIdentity(),
+        ]);
 
         record = await submitResponse({
           questionId: question.id,
@@ -82,11 +89,13 @@ export default function AnswerComposer({ question, onSubmitted }: AnswerComposer
       });
 
       clearDraft();
+      void queryClient.invalidateQueries({ queryKey: ["streak-leaderboard"] });
+      void queryClient.invalidateQueries({ queryKey: ["profile-streak"] });
       onSubmitted();
     } catch (error) {
       console.error("Failed to save response", error);
       setSaveError(
-        "Your reflection could not be saved just now. Your words are still here — try again in a moment."
+        "Your reflection could not be saved just now. Your words are still here, so try again in a moment."
       );
     } finally {
       setIsSaving(false);
@@ -94,65 +103,77 @@ export default function AnswerComposer({ question, onSubmitted }: AnswerComposer
   };
 
   return (
-    <div className="space-y-5">
-      {showStance && <StanceScale question={question} value={stance} onChange={setStance} />}
+    <section aria-labelledby="answer-heading">
+      <div className="section-rule">
+        <h2 id="answer-heading" className="section-title">
+          Your answer
+        </h2>
+        <span className="text-meta text-ink-3">Drafts stay on this device</span>
+      </div>
 
-      <div>
-        <label htmlFor="reflection" className="sr-only">
-          Your reflection
+      <div className="mt-6 flex flex-col gap-8">
+        {showStance && <StanceScale question={question} value={stance} onChange={setStance} />}
+
+        <div>
+          <label htmlFor="reflection" className="section-title">
+            Why?
+          </label>
+          <p className="mt-1 text-meta text-ink-3">
+            A few honest sentences are enough. Nobody sees this unless you let them.
+          </p>
+          <textarea
+            id="reflection"
+            placeholder="Write what comes…"
+            className="lined mt-4 min-h-[216px] resize-y"
+            value={answer}
+            onChange={(event) => setAnswer(event.target.value)}
+            maxLength={MAX_LENGTH}
+            autoFocus={stanceFromLink !== null}
+          />
+          <p className="tabular mt-2 text-right text-meta text-ink-3">
+            {answer.length.toLocaleString("en-GB")} / {MAX_LENGTH.toLocaleString("en-GB")}
+          </p>
+        </div>
+
+        <label className="flex cursor-pointer items-start gap-3">
+          <input
+            type="checkbox"
+            checked={shareConsent}
+            onChange={(event) => setShareConsent(event.target.checked)}
+            className="mt-1 h-4 w-4 shrink-0 accent-ink"
+          />
+          <span>
+            <span className="block text-ink">Let others read this anonymously</span>
+            <span className="mt-1 block text-meta text-ink-3">
+              Off by default. If you tick it, your words may be shown to someone who answered
+              differently: never your name, time or location, and only after a person has
+              reviewed it.
+            </span>
+          </span>
         </label>
-        <Textarea
-          id="reflection"
-          placeholder="Write what comes…"
-          className="min-h-[220px] resize-y rounded-none border-2 border-foreground/25 bg-card p-4 text-base leading-7 focus-visible:border-foreground focus-visible:ring-0"
-          value={answer}
-          onChange={(event) => setAnswer(event.target.value)}
-          maxLength={MAX_LENGTH}
-          autoFocus={stanceFromLink !== null}
-        />
+
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-3 border-t border-ink/15 pt-6">
+          <button
+            type="button"
+            onClick={() => void handleSubmit()}
+            disabled={!answer.trim() || isSaving}
+            className="btn btn-primary arrow-link"
+          >
+            {isSaving ? "Saving…" : "Submit reflection"}
+            {!isSaving && <span className="arrow" aria-hidden>→</span>}
+          </button>
+          <p className="text-meta text-ink-3">Then see where everyone stands and join the discussion</p>
+        </div>
+
+        {offline && (
+          <p className="text-meta text-ink-3">
+            You&apos;re writing against ThinkPhil&apos;s standby question because today&apos;s
+            could not be reached. Your reflection will be kept on this device.
+          </p>
+        )}
+
+        {saveError && <p className="text-rubric">{saveError}</p>}
       </div>
-
-      <label className="flex cursor-pointer items-start gap-3 border border-foreground/20 bg-card/60 p-4">
-        <input
-          type="checkbox"
-          checked={shareConsent}
-          onChange={(event) => setShareConsent(event.target.checked)}
-          className="mt-1 h-4 w-4 shrink-0 accent-[hsl(var(--foreground))]"
-        />
-        <span>
-          <span className="block text-[14px] font-medium text-foreground">
-            Let others read this anonymously
-          </span>
-          <span className="mt-1 block text-[12px] leading-5 text-foreground/70">
-            Off by default. If you tick it, your words may be shown to someone who answered
-            differently — never your name, time or location, and only after a human has reviewed it.
-          </span>
-        </span>
-      </label>
-
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <span className="text-mono text-[11px] tracking-[0.12em] text-foreground/70">
-          {answer.length}/{MAX_LENGTH} · drafts are kept on this device
-        </span>
-        <button
-          type="button"
-          onClick={() => void handleSubmit()}
-          disabled={!answer.trim() || isSaving}
-          className="inline-flex items-center gap-2 border-2 border-foreground bg-secondary px-5 py-3 text-mono text-[11px] uppercase tracking-[0.12em] text-secondary-foreground shadow-[4px_4px_0_hsl(var(--foreground)/0.25)] transition hover:bg-primary hover:text-primary-foreground disabled:opacity-50 disabled:shadow-none"
-        >
-          <Send className="h-3.5 w-3.5" />
-          {isSaving ? "Saving…" : "Submit reflection"}
-        </button>
-      </div>
-
-      {offline && (
-        <p className="text-[12px] leading-5 text-foreground/70">
-          You&apos;re writing against ThinkPhil&apos;s standby question because today&apos;s could
-          not be reached. Your reflection will be kept on this device.
-        </p>
-      )}
-
-      {saveError && <p className="text-[13px] text-destructive">{saveError}</p>}
-    </div>
+    </section>
   );
 }

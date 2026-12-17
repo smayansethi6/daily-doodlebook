@@ -8,6 +8,8 @@ export interface Question {
   stance_enabled?: boolean;
   stance_label_low?: string | null;
   stance_label_high?: string | null;
+  /** Place in the ThinkPhil 365; null for questions outside the rotation. */
+  rotation_position?: number | null;
 }
 
 /**
@@ -227,4 +229,15 @@ export async function fetchOtherSide(
 export async function reportResponse(responseId: string): Promise<void> {
   const { error } = await supabase.rpc("report_response", { p_response_id: responseId });
   if (error) throw error;
+}
+
+/**
+ * The category of tomorrow's statement, for the "Tomorrow: Ethics" teaser.
+ * Only the category: the statement itself stays unseen until its day.
+ */
+export async function fetchTomorrowCategory(tomorrowKey: string): Promise<string | null> {
+  const { data: id, error } = await supabase.rpc("question_id_for_date", { p_date: tomorrowKey });
+  if (error || !id) return null;
+  const { data } = await supabase.from("questions").select("category").eq("id", id).maybeSingle();
+  return (data as { category: string } | null)?.category ?? null;
 }

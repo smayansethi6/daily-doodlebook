@@ -14,7 +14,10 @@ export const STANCE_LABELS: Record<StanceValue, string> = {
 export const DEFAULT_LOW_LABEL = "Disagree";
 export const DEFAULT_HIGH_LABEL = "Agree";
 
-export function stanceLabel(question: Question | undefined, stance: StanceValue): string {
+export function stanceLabel(
+  question: Pick<Question, "stance_label_low" | "stance_label_high"> | undefined,
+  stance: StanceValue
+): string {
   const low = question?.stance_label_low?.trim();
   const high = question?.stance_label_high?.trim();
 

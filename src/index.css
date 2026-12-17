@@ -1,117 +1,245 @@
-@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;0,900;1,400;1,700&family=Space+Mono:ital,wght@0,400;0,700;1,400&family=Inter:wght@300;400;500;600&display=swap');
-
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 @layer base {
   :root {
-    --background: 40 33% 92%;
-    --foreground: 220 20% 14%;
+    /* shadcn/ui tokens, set to ThinkPhil's palette (see tailwind.config.ts):
+       bone paper #f3eee4, warm ink #1d1b18, brick rubric #a63d2a. */
+    --background: 40 39% 92%;
+    --foreground: 36 9% 10%;
 
-    --card: 40 30% 88%;
-    --card-foreground: 220 20% 14%;
+    --card: 40 52% 97%;
+    --card-foreground: 36 9% 10%;
 
-    --popover: 40 33% 95%;
-    --popover-foreground: 220 20% 14%;
+    --popover: 40 52% 97%;
+    --popover-foreground: 36 9% 10%;
 
-    --primary: 36 70% 52%;
-    --primary-foreground: 220 20% 14%;
+    --primary: 36 9% 10%;
+    --primary-foreground: 40 39% 92%;
 
-    --secondary: 220 20% 18%;
-    --secondary-foreground: 40 30% 92%;
+    --secondary: 40 31% 88%;
+    --secondary-foreground: 36 9% 10%;
 
-    --muted: 40 20% 85%;
-    --muted-foreground: 220 10% 40%;
+    --muted: 40 31% 88%;
+    --muted-foreground: 35 9% 39%;
 
-    --accent: 4 60% 55%;
-    --accent-foreground: 40 30% 95%;
+    --accent: 40 31% 88%;
+    --accent-foreground: 36 9% 10%;
 
-    --destructive: 0 84.2% 60.2%;
-    --destructive-foreground: 210 40% 98%;
+    --destructive: 9 60% 41%;
+    --destructive-foreground: 40 39% 92%;
 
-    --border: 40 15% 78%;
-    --input: 40 15% 78%;
-    --ring: 36 70% 52%;
+    --border: 38 22% 81%;
+    --input: 38 18% 74%;
+    --ring: 36 9% 10%;
 
-    --radius: 0.25rem;
+    --radius: 0rem;
 
-    --ochre: 36 70% 52%;
-    /* The ochre accent when it carries text or glyphs: dark enough on cream to
-       clear the WCAG AA contrast floor, which the 52% lightness does not. */
-    --ochre-deep: 36 72% 36%;
-    --charcoal: 220 20% 18%;
-    --cream: 40 33% 95%;
-    --ink: 220 20% 10%;
-    --rust: 4 60% 55%;
-    --sage: 150 15% 45%;
-
-    --font-display: 'Playfair Display', serif;
-    --font-mono: 'Space Mono', monospace;
-    --font-body: 'Inter', sans-serif;
-
-    --sidebar-background: 0 0% 98%;
-    --sidebar-foreground: 240 5.3% 26.1%;
-    --sidebar-primary: 240 5.9% 10%;
-    --sidebar-primary-foreground: 0 0% 98%;
-    --sidebar-accent: 240 4.8% 95.9%;
-    --sidebar-accent-foreground: 240 5.9% 10%;
-    --sidebar-border: 220 13% 91%;
-    --sidebar-ring: 217.2 91.2% 59.8%;
+    --sidebar-background: 40 39% 92%;
+    --sidebar-foreground: 36 9% 10%;
+    --sidebar-primary: 36 9% 10%;
+    --sidebar-primary-foreground: 40 39% 92%;
+    --sidebar-accent: 40 31% 88%;
+    --sidebar-accent-foreground: 36 9% 10%;
+    --sidebar-border: 38 22% 81%;
+    --sidebar-ring: 36 9% 10%;
   }
-}
 
-@layer base {
   * {
     @apply border-border;
   }
 
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
   body {
-    @apply bg-background text-foreground;
-    font-family: var(--font-body);
+    @apply bg-paper font-sans text-ui text-ink antialiased;
+    text-rendering: optimizeLegibility;
   }
 
-  h1, h2, h3, h4, h5, h6 {
-    font-family: var(--font-display);
+  ::selection {
+    background: #1d1b18;
+    color: #f3eee4;
   }
 
-  code, .font-mono {
-    font-family: var(--font-mono);
+  :focus-visible {
+    outline: 2px solid #1d1b18;
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  /* Serif headings. Pair with a heading size (text-h4 to text-hero), which
+     brings its own tracking: tight at large sizes only. */
+  .display {
+    @apply font-serif font-normal text-ink;
+    font-optical-sizing: auto;
+  }
+
+  /* Reading text: reflections, comments, quotes. */
+  .reading {
+    @apply font-serif text-read text-ink;
+    font-optical-sizing: auto;
+  }
+
+  /* The grid every page shares: a main column of 8 and a side column of 4,
+     so the side column starts on the same line in every section. On wide
+     screens a thin column rule divides them, as in a printed journal. */
+  .layout {
+    @apply grid gap-12 lg:grid-cols-12 lg:gap-x-6;
+  }
+  .layout-main {
+    @apply min-w-0 lg:col-span-8;
+  }
+  .layout-aside {
+    @apply flex min-w-0 flex-col gap-12 lg:col-span-4 lg:border-l lg:border-ink/15 lg:pl-6;
+  }
+
+  /* Sections are not boxes: each one opens on a printed rule with its title
+     (.section-rule), and air separates it from the next. */
+  .stack {
+    @apply flex flex-col gap-14;
+  }
+
+  /* The title of a section, set in small capitals on its rule. */
+  .section-title {
+    @apply font-serif text-[17px] font-normal leading-6 text-ink;
+    font-variant-caps: all-small-caps;
+    letter-spacing: 0.05em;
+  }
+
+  /* Tabs that sort or filter what is below them. */
+  .tab-row {
+    @apply flex flex-wrap items-end justify-between gap-x-6 gap-y-2 border-b border-ink;
+  }
+  .tabs {
+    @apply -mb-px flex gap-6 overflow-x-auto;
+  }
+  .tab {
+    @apply h-10 whitespace-nowrap border-b-2 border-transparent text-ui text-ink-3 hover:text-ink;
+    transition: color 160ms cubic-bezier(0.22, 1, 0.36, 1), border-color 160ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .tab[aria-selected="true"] {
+    @apply border-ink text-ink;
+  }
+
+  /* Text links: a quiet underline that darkens on hover. */
+  .link {
+    text-decoration-line: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 3px;
+    text-decoration-color: rgb(20 20 20 / 0.25);
+    transition: text-decoration-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+      color 180ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .link:hover {
+    text-decoration-color: currentColor;
+  }
+
+  /* "Read the discussion →": the arrow steps forward on hover. */
+  .arrow-link {
+    @apply inline-flex items-baseline gap-2;
+  }
+  .arrow-link .arrow {
+    display: inline-block;
+    transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .arrow-link:hover .arrow {
+    transform: translateX(4px);
+  }
+
+  .btn {
+    @apply inline-flex h-11 select-none items-center justify-center gap-2 whitespace-nowrap px-5 text-ui font-medium;
+    transition: background-color 160ms cubic-bezier(0.22, 1, 0.36, 1),
+      color 160ms cubic-bezier(0.22, 1, 0.36, 1), border-color 160ms cubic-bezier(0.22, 1, 0.36, 1),
+      transform 120ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .btn:active:not(:disabled) {
+    transform: scale(0.98);
+  }
+  .btn:disabled {
+    @apply cursor-not-allowed opacity-40;
+  }
+  .btn-primary {
+    @apply bg-ink text-paper hover:bg-[#35322d];
+  }
+  .btn-secondary {
+    @apply border border-ink/25 bg-transparent text-ink hover:border-ink/60;
+  }
+  .btn-sm {
+    @apply h-9 px-4;
+  }
+
+  /* A quiet action in a row of actions: "Reply", "Share", "Report". */
+  .action {
+    @apply inline-flex h-8 items-center gap-2 text-meta text-ink-3 hover:text-ink;
+    transition: color 160ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .field {
+    @apply w-full border border-ink/15 bg-sheet text-ink placeholder:text-ink-3;
+    transition: border-color 160ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .field:focus {
+    @apply border-ink/70 outline-none;
+  }
+
+  /* Section heading on a full black rule, the way a journal opens a section. */
+  .section-rule {
+    @apply flex flex-wrap items-baseline gap-x-3 gap-y-1 border-t border-ink pt-3;
+  }
+
+  .eyebrow {
+    @apply text-meta text-ink-3;
+  }
+
+  /* The pen. A short note in the margin: today's date, a tally. */
+  .hand {
+    @apply inline-block font-hand text-[24px] font-medium leading-none text-rubric;
+    transform: rotate(-2deg);
+  }
+
+  /* Ruled paper for the words you write yourself, in your own hand. The
+     lines scroll with the text inside a textarea. */
+  .lined {
+    @apply block w-full border-0 border-t border-ink/15 bg-transparent px-0 pb-0 pt-0 font-hand text-hand font-medium text-ink placeholder:text-ink-3;
+    background-image: repeating-linear-gradient(
+      to bottom,
+      transparent 0,
+      transparent 35px,
+      rgb(29 27 24 / 0.12) 35px,
+      rgb(29 27 24 / 0.12) 36px
+    );
+    /* Lift the rules so each line of handwriting sits on one. */
+    background-position: 0 -7px;
+    background-attachment: local;
+  }
+  .lined:focus {
+    @apply outline-none;
+    border-top-color: rgb(29 27 24 / 0.6);
+  }
+
+  /* A native select dressed to match the fields. */
+  .select {
+    @apply field h-9 w-auto cursor-pointer appearance-none bg-no-repeat pl-3 pr-9 text-ui;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%236f6b64' stroke-width='1.5' viewBox='0 0 24 24'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-position: right 0.75rem center;
   }
 }
 
 @layer utilities {
-  .text-editorial {
-    font-family: var(--font-display);
-  }
-  .text-mono {
-    font-family: var(--font-mono);
-  }
-  .text-body {
-    font-family: var(--font-body);
+  .tabular {
+    font-variant-numeric: tabular-nums lining-nums;
   }
 }
 
-@keyframes float-in {
-  from { opacity: 0; transform: translateY(20px) rotate(-1deg); }
-  to { opacity: 1; transform: translateY(0) rotate(0deg); }
-}
-
-@keyframes stamp {
-  0% { transform: scale(1.5) rotate(-5deg); opacity: 0; }
-  60% { transform: scale(0.95) rotate(1deg); opacity: 1; }
-  100% { transform: scale(1) rotate(0deg); opacity: 1; }
-}
-
-@keyframes typewriter {
-  from { width: 0; }
-  to { width: 100%; }
-}
-
-.animate-float-in {
-  animation: float-in 0.6s ease-out forwards;
-}
-
-.animate-stamp {
-  animation: stamp 0.4s ease-out forwards;
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    transition-duration: 1ms !important;
+  }
 }
